@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.apk
+# Los datos personales nunca van al repositorio
+user_data*.json
+TikTok_Data*.zip
+# Las llaves de firma tampoco
+*.keystore
+*.jks
