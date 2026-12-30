@@ -93,7 +93,7 @@ class RecorridoTest {
         hasta("se guardan las monedas") { t.grabacion(sala)?.monedas == 399L && t.grabacion(otra)?.monedas == 2L }
         // Se corta la señal de una: sigue contando en el mismo live y la otra ni se entera.
         orden("corta"); hasta("reconecta", 30_000) { fase("demo") == Fase.EN_VIVO }
-        orden("regalo|ana.demo|1|Perfume|1"); hasta("suma tras el corte") { t.grabacion(sala)?.monedas == 400L }
+        orden("regalo|ana.demo|1|Rosa|1"); hasta("suma tras el corte") { t.grabacion(sala)?.monedas == 400L }
         orden("cierra"); hasta("anota la batalla") { t.batallas("demo").first().any { it.sala == sala && it.resultado == 1 && it.nuestros == 1200L && it.rivalUsuario == "rival.demo" } }
         assertTrue(runBlocking { t.batallas("donas.demo").first() }.isEmpty())
         // Se apaga y se prende la app a mitad del live: no se pierde lo contado.
@@ -106,6 +106,7 @@ class RecorridoTest {
         assertEquals("demo", g.cuenta); assertEquals("Noche de batallas", g.titulo); assertEquals(1L, g.nuevos); assertEquals(500L, g.monedasInvitados); assertEquals(9L, g.puesto); assertEquals(260L, g.pico); assertEquals(3L, g.entradas)
         assertEquals(listOf("ana.demo" to 101L, "dina.demo" to 300L), runBlocking { t.aportes(sala) }.filter { it.monedas > 0 }.map { it.usuario to it.monedas }.sortedBy { it.first })
         assertEquals(27L, runBlocking { t.aportes(sala) }.first { it.usuario == "beto.demo" }.taps); assertEquals(7L, runBlocking { t.aportes(otra) }.single().taps)
+        assertEquals("Los regalos suman lo mismo que el total", 401L, runBlocking { t.regalosDe(sala) }.sumOf { it.veces * it.monedas })
         val cambios = runBlocking { t.cambiosYa("demo") }.associate { it.usuario to it.cambio }
         assertEquals("SE_FUE", cambios["beto.demo"]); assertEquals("SIGUIO", cambios["caro.demo"]); assertEquals("YA_SEGUIA", cambios["ana.demo"])
         assertEquals(2, runBlocking { t.preguntas(sala).first() }.size); assertEquals(3L, runBlocking { t.origenesDe(sala) }.sumOf { it.veces }); assertEquals(2L, runBlocking { t.palabrasDe(sala) }.first { it.palabra == "docena" }.veces)
@@ -114,6 +115,8 @@ class RecorridoTest {
         pestana("Lives"); regla.onNodeWithText("30 días").performClick(); espera("Tiempo en vivo"); captura("07-lives"); baja(); captura("08-lives-horas"); baja(); baja(); captura("09-lives-regalos")
         for (n in 1..12) { if (hay("Ver detalle")) break; baja() }
         regla.onAllNodesWithText("Ver detalle").onFirst().performScrollTo().performClick(); espera("Un live"); espera("Noche de batallas"); captura("10-un-live"); baja(); captura("11-un-live"); baja(); baja(); captura("12-un-live")
+        regla.onNodeWithContentDescription("Volver").performClick(); espera("Tiempo en vivo"); for (n in 1..12) { if (hay("Ver detalle")) break; baja() }
+        regla.onAllNodesWithText("Ver detalle")[1].performScrollTo().performClick(); espera("Público minuto a minuto"); captura("12b-minuto-a-minuto")
         pestana("Batallas"); espera("Has ganado"); captura("13-batallas")
         pestana("Gente"); espera("Ranking de tu gente"); regla.onNodeWithText("Hoy").performClick(); regla.onNodeWithText("Taps").performClick(); espera("Dejó de seguirte"); captura("14-taps-hoy")
         regla.onNode(hasText("Seguidores") and hasClickAction()).performClick(); espera("Se fueron 1"); regla.onNodeWithText("No te siguen 0").assertExists(); captura("15-seguidores")

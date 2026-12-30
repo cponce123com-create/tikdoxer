@@ -95,6 +95,8 @@ fun App(m: Modelo) {
     /** Número del live que se está mirando de cerca, o vacío. */
     var sala by rememberSaveable { mutableStateOf("") }
     var agregando by rememberSaveable { mutableStateOf(false) }
+    /** 0 es Ranking y 1 Seguidores: se recuerda al pasar de una cuenta a otra. */
+    var enGente by rememberSaveable { mutableIntStateOf(0) }
     val cuentas by m.cuentas.collectAsStateWithLifecycle()
     val panel by m.panel.collectAsStateWithLifecycle()
     val dias by m.dias.collectAsStateWithLifecycle()
@@ -142,7 +144,7 @@ fun App(m: Modelo) {
                 seccion == Seccion.FICHA -> item { Ficha(m, registro[usuario]) }
                 seccion == Seccion.LIVES -> item { Lives(m, dias) { sala = it } }
                 seccion == Seccion.BATALLAS -> item { Batallas(m) }
-                else -> item { Gente(m, dias) }
+                else -> item { Gente(m, dias, enGente) { enGente = it } }
             }
         } }
     }
@@ -178,6 +180,7 @@ private enum class Metrica(val titulo: String, val color: Color, val valor: (Res
     SEGUIDORES("Seguidores", Color3.Lima, { it.seguidores ?: 0 }), HORAS("Horas en vivo", Color3.Cielo, { it.duraMs }), MONEDAS("Monedas", Color3.Ambar, { it.monedas }), TAPS("Taps", Color3.Coral, { it.taps }), PUBLICO("Público", Color3.Texto, { it.pasaron })
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 private fun LazyListScope.panel(todas: List<ResumenCuenta>, dias: Int, m: Modelo, registro: Map<String, EstadoRegistro>, registrar: Boolean, sinFrenos: Boolean, prende: () -> Unit, alAgregar: () -> Unit, alAbrir: (String) -> Unit) {
     item { Registro(registro, registrar, sinFrenos, false, prende) { m.registra(false) } }
     item { Periodos(dias, m::periodo) }
@@ -207,7 +210,7 @@ private fun LazyListScope.panel(todas: List<ResumenCuenta>, dias: Int, m: Modelo
         var que by rememberSaveable { mutableStateOf(Metrica.SEGUIDORES) }
         Tarjeta {
             Titulo("Compara tus cuentas")
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Metrica.entries.forEach { x -> FilterChip(que == x, { que = x }, { Text(x.titulo) }) } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Metrica.entries.forEach { x -> FilterChip(que == x, { que = x }, { Text(x.titulo) }) } }
             val orden = todas.sortedByDescending { que.valor(it) }
             orden.forEach { c -> val v = que.valor(c); Medida("@${c.usuario}", v, que.valor(orden.first()), que.color, if (que == Metrica.HORAS) Formato.tiempo(v) else Formato.numero(v)) }
         }
@@ -412,7 +415,7 @@ private fun Regalos(l: List<Sumado>) { if (l.isNotEmpty()) Tarjeta {
     Titulo("Regalos que recibes")
     l.take(8).forEach { g ->
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AsyncImage(g.dibujo.ifEmpty { null }, null, Modifier.size(36.dp))
+            if (g.dibujo.isNotEmpty()) AsyncImage(g.dibujo, null, Modifier.size(36.dp))
             Column(Modifier.weight(1f)) { Text(g.nombre.ifBlank { "Regalo" }, fontWeight = FontWeight.SemiBold, fontSize = 16.sp); Text("${cuenta(g.monedas.toLong(), "moneda")} cada uno", color = Color3.Suave, fontSize = 14.sp) }
             Column(horizontalAlignment = Alignment.End) { Text(Formato.numero(g.veces * g.monedas), color = Color3.Ambar, fontWeight = FontWeight.Black, fontSize = 18.sp); Text(cuenta(g.veces, "vez", "veces"), color = Color3.Suave, fontSize = 13.sp) }
         }
@@ -528,13 +531,12 @@ private enum class Orden(val titulo: String, val unidad: String, val color: Colo
 }
 
 @Composable
-private fun Gente(m: Modelo, dias: Int) {
+private fun Gente(m: Modelo, dias: Int, ve: Int, alVer: (Int) -> Unit) {
     val movimientos by m.movimientos.collectAsStateWithLifecycle()
     val gente by m.participantes.collectAsStateWithLifecycle()
-    var ve by rememberSaveable { mutableStateOf(0) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf("Ranking", "Seguidores").forEachIndexed { i, t -> SegmentedButton(ve == i, { ve = i }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(t) } }
+            listOf("Ranking", "Seguidores").forEachIndexed { i, t -> SegmentedButton(ve == i, { alVer(i) }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(t) } }
         }
         if (ve == 1) { ListaSeguidores(movimientos); return@Column }
         Periodos(dias, m::periodo)
@@ -543,6 +545,7 @@ private fun Gente(m: Modelo, dias: Int) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Ranking(gente: List<Participante>, estados: Map<String, Estado>, cuantos: Int) {
     if (gente.isEmpty()) return
@@ -553,7 +556,7 @@ private fun Ranking(gente: List<Participante>, estados: Map<String, Estado>, cua
     val lista = remember(gente, o) { gente.filter { o.valor(it) > 0 }.sortedByDescending { o.valor(it) } }
     Tarjeta {
         Titulo("Ranking de tu gente")
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { ordenes.forEach { x -> FilterChip(o == x, { orden = x }, { Text(x.titulo) }) } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { ordenes.forEach { x -> FilterChip(o == x, { orden = x }, { Text(x.titulo) }) } }
         if (lista.isEmpty()) Text("Nadie todavía en este período.", color = Color3.Suave, fontSize = 15.sp)
         lista.take(cuantos).forEachIndexed { i, p ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -576,6 +579,7 @@ private fun Ranking(gente: List<Participante>, estados: Map<String, Estado>, cua
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ListaSeguidores(todos: List<Movimiento>) {
     var filtro by rememberSaveable { mutableStateOf<Estado?>(null) }
@@ -583,7 +587,7 @@ private fun ListaSeguidores(todos: List<Movimiento>) {
     var tope by rememberSaveable { mutableIntStateOf(100) }
     val lista = remember(todos, filtro, busca) { todos.filter { (if (filtro == null) it.estado != Estado.SE_FUE && it.estado != Estado.NO_SIGUE else it.estado == filtro) && it.usuario.contains(busca.trim().removePrefix("@"), true) } }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf<Pair<Estado?, String>>(null to "Te siguen", Estado.NUEVO to "Nuevos", Estado.SE_FUE to "Se fueron", Estado.VOLVIO to "Volvieron", Estado.NO_SIGUE to "No te siguen").forEach { (e, t) ->
                 val n = todos.count { if (e == null) it.estado != Estado.SE_FUE && it.estado != Estado.NO_SIGUE else it.estado == e }
                 FilterChip(filtro == e, { filtro = e; tope = 100 }, { Text("$t ${Formato.numero(n.toLong())}") })

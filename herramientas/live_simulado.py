@@ -29,7 +29,8 @@ def c(campo, v):
 GENTE = {k: c(1, i + 10) + c(3, n) + c(38, k) for i, (k, n) in enumerate([("ana.demo", "Ana 💗"), ("beto.demo", "Beto"), ("caro.demo", "Caro con un nombre larguísimo de verdad"), ("dina.demo", "Dina")])}
 def ident(si): return c(1, 1) + (c(4, 1) if si else b"")
 def chat(q, si, t): return "WebcastChatMessage", c(2, GENTE[q]) + c(3, t) + c(18, ident(si))
-def regalo(q, n, nombre, m): return "WebcastGiftMessage", c(2, 5655) + c(5, n) + c(7, GENTE[q]) + c(9, 1) + c(15, c(5, 5655) + c(11, 1) + c(12, m) + c(16, nombre)) + c(32, ident(True))
+IDS = {"Rosa": 5655, "Perfume": 5658, "Guantes": 777}  # cada regalo tiene siempre el mismo número y precio
+def regalo(q, n, nombre, m): return "WebcastGiftMessage", c(2, IDS[nombre]) + c(5, n) + c(7, GENTE[q]) + c(9, 1) + c(15, c(5, IDS[nombre]) + c(11, 1) + c(12, m) + c(16, nombre)) + c(32, ident(True))
 def sigue(q): return "WebcastSocialMessage", c(1, c(8, c(1, "pm_main_follow_message"))) + c(2, GENTE[q])
 def invitado(q, m): return "WebcastGiftMessage", c(2, 5655) + c(5, 1) + c(7, GENTE[q]) + c(8, c(1, 987)) + c(9, 1) + c(15, c(5, 5655) + c(11, 1) + c(12, m) + c(16, "Rosa"))
 def taps(q, n): return "WebcastLikeMessage", c(2, n) + c(3, n * 3) + c(5, GENTE[q])
