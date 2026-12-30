@@ -88,7 +88,7 @@ class RecorridoTest {
         orden("entra|ana.demo|homepage_hot-live_cell"); orden("entra|beto.demo|homepage_follow"); orden("entra|dina.demo|homepage_hot"); orden("pregunta|caro.demo|¿Hacen envíos a La Merced?"); orden("puesto|14"); orden("puesto|9"); orden("publico|260")
         orden("regalo|caro.demo|2|Rosa|1", "donas.demo"); orden("taps|caro.demo|7", "donas.demo")
         orden("abre"); orden("marca|1200|900"); calma(); captura("03-panel-en-vivo")
-        pestana("Ficha"); espera("Batalla con Los Rivales: 1,200 a 900"); captura("04-ficha-en-vivo")
+        pestana("Ficha"); regla.onNodeWithText("@demo").performClick(); espera("Batalla con Los Rivales: 1,200 a 900"); captura("04-ficha-en-vivo")
         val sala = "7300000000000000001"; val otra = "7300000000000000002"
         hasta("se guardan las monedas") { t.grabacion(sala)?.monedas == 399L && t.grabacion(otra)?.monedas == 2L }
         // Se corta la señal de una: sigue contando en el mismo live y la otra ni se entera.
