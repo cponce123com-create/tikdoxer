@@ -31,6 +31,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -71,11 +73,14 @@ fun App(m: Modelo) {
     val abre = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(m::importa) }
     val elige = { abre.launch(arrayOf("*/*")) }
 
+    val foco = LocalFocusManager.current
+    val teclado = LocalSoftwareKeyboardController.current
+    LaunchedEffect(seccion) { foco.clearFocus(); teclado?.hide() }
     Scaffold(
         containerColor = Color3.Fondo,
         bottomBar = {
             NavigationBar(containerColor = Color3.Tarjeta) {
-                Seccion.entries.forEach { s -> NavigationBarItem(s == seccion, { seccion = s }, { Icon(s.icono, null) }, label = { Text(s.titulo, maxLines = 1) }) }
+                Seccion.entries.forEach { s -> NavigationBarItem(s == seccion, { if (s != seccion) { seccion = s; m.cierraAviso() } }, { Icon(s.icono, null) }, label = { Text(s.titulo, maxLines = 1) }) }
             }
         }
     ) { margen ->
@@ -103,6 +108,10 @@ fun App(m: Modelo) {
 @Composable
 private fun Bienvenida(ocupado: Boolean, aviso: Aviso?, alBuscar: (String) -> Unit) {
     var texto by rememberSaveable { mutableStateOf("") }
+    val foco = LocalFocusManager.current
+    val teclado = LocalSoftwareKeyboardController.current
+    // Sin esto el teclado queda abierto y tapa la ficha.
+    val busca = { foco.clearFocus(); teclado?.hide(); alBuscar(texto) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.height(56.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
@@ -112,8 +121,8 @@ private fun Bienvenida(ocupado: Boolean, aviso: Aviso?, alBuscar: (String) -> Un
         Text("Tu cuenta de TikTok en números: crecimiento, lives, seguidores y ganancias.", color = Color3.Suave, fontSize = 17.sp, lineHeight = 24.sp)
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth(), label = { Text("Tu usuario") }, prefix = { Text("@") }, singleLine = true, enabled = !ocupado,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { alBuscar(texto) }))
-        Button({ alBuscar(texto) }, Modifier.fillMaxWidth().height(54.dp), enabled = !ocupado && texto.isNotBlank(), shape = RoundedCornerShape(14.dp)) {
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { busca() }))
+        Button({ busca() }, Modifier.fillMaxWidth().height(54.dp), enabled = !ocupado && texto.isNotBlank(), shape = RoundedCornerShape(14.dp)) {
             if (ocupado) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 3.dp) else Text("Ver mi ficha", fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
         aviso?.let { Cartel(it, null) }
@@ -300,7 +309,7 @@ private fun LazyListScope.archivo(importaciones: List<Importacion>, secciones: L
 // ---------- Piezas ----------
 
 @Composable
-private fun Tarjeta(modifier: Modifier = Modifier, contenido: @Composable ColumnScope.() -> Unit) = Surface(modifier.fillMaxWidth(), RoundedCornerShape(18.dp), Color3.Tarjeta, border = BorderStroke(1.dp, Color3.Borde)) {
+private fun Tarjeta(modifier: Modifier = Modifier, contenido: @Composable ColumnScope.() -> Unit) = Surface(modifier.fillMaxWidth(), RoundedCornerShape(18.dp), Color3.Tarjeta, Color3.Texto, border = BorderStroke(1.dp, Color3.Borde)) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = contenido)
 }
 

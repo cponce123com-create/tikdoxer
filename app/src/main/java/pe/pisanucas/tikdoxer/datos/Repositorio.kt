@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 import pe.pisanucas.tikdoxer.nucleo.*
 
 /** Único lugar por donde pasan los datos: la pantalla no sabe si vienen de TikTok, del archivo o de la base. */
-class Repositorio(private val contexto: Context, private val tablas: Tablas, private val web: TikTokWeb) {
+class Repositorio(private val contexto: Context, private val tablas: Tablas, private val web: FuenteFicha) {
     private val ajustes = contexto.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
     private val _usuario = MutableStateFlow(ajustes.getString("usuario", "").orEmpty())
     val usuario: StateFlow<String> = _usuario
