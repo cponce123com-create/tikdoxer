@@ -6,7 +6,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
-enum class Estado { SIGUE, NUEVO, VOLVIO, SE_FUE }
+enum class Estado { SIGUE, NUEVO, VOLVIO, SE_FUE, NO_SIGUE }
 
 /** [cuandoMs]: desde cuándo te sigue, o la fecha del archivo en que ya no estaba. */
 data class Movimiento(val usuario: String, val estado: Estado, val cuandoMs: Long, val vueltas: Int, val nombre: String = "", /** Se notó durante un live. */ val enVivo: Boolean = false)
@@ -111,4 +111,41 @@ fun semanas(lives: List<Live>, hoy: LocalDate, zona: ZoneId): Pair<Semana, Seman
     fun ms(d: LocalDate) = d.atStartOfDay(zona).toInstant().toEpochMilli()
     fun de(a: Long, b: Long) = lives.filter { it.inicioMs in a until b }.let { l -> Semana(l.size, l.sumOf { it.duraMs }, l.sumOf { it.monedas ?: 0 }, l.sumOf { it.nuevos ?: 0 }) }
     return de(ms(lunes), ms(lunes.plusWeeks(1))) to de(ms(lunes.minusWeeks(1)), ms(lunes))
+}
+
+/** Público de un live en un minuto. Las monedas son las acumuladas hasta ahí. */
+class Muestreo(val sala: String, val momentoMs: Long, val viendo: Long, val monedas: Long)
+class Hora(val hora: Int, val promedio: Double, val monedas: Long, val minutos: Int)
+
+/** Cómo te va según la hora del día: cuánta gente te ve en promedio y cuánto te regalan. */
+fun porHora(muestras: List<Muestreo>, zona: ZoneId): List<Hora> {
+    val gente = Array(24) { ArrayList<Long>() }
+    val monedas = LongArray(24)
+    for (live in muestras.groupBy { it.sala }.values) {
+        var antes = 0L
+        for (m in live.sortedBy { it.momentoMs }) {
+            val h = Instant.ofEpochMilli(m.momentoMs).atZone(zona).hour
+            gente[h].add(m.viendo); monedas[h] += (m.monedas - antes).coerceAtLeast(0); antes = maxOf(antes, m.monedas)
+        }
+    }
+    return (0..23).map { Hora(it, if (gente[it].isEmpty()) 0.0 else gente[it].average(), monedas[it], gente[it].size) }
+}
+
+/** Con menos de media hora transmitida a esa hora todavía no dice nada. */
+fun mejorHora(h: List<Hora>): Hora? = h.filter { it.minutos >= 30 }.maxByOrNull { it.promedio }?.takeIf { it.promedio > 0 }
+
+/** Los códigos con que TikTok dice por dónde entró alguien, en palabras. Lo que no se reconoce se muestra tal cual. */
+fun nombreOrigen(codigo: String): String {
+    val c = codigo.lowercase()
+    fun con(vararg p: String) = p.any { it in c }
+    return when {
+        con("search") -> "Búsqueda"
+        con("push", "notif") -> "Notificación"
+        con("share", "message", "dm_") -> "Se lo compartieron"
+        con("follow") -> "Pestaña Siguiendo"
+        con("homepage_hot", "recommend", "for_you", "foryou") -> "Para ti"
+        con("profile", "others_homepage", "personal") -> "Tu perfil"
+        con("live_cell", "live_merge", "draw") -> "Deslizando entre lives"
+        else -> codigo
+    }
 }

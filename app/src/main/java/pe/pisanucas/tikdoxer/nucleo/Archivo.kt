@@ -28,6 +28,10 @@ data class Live(
     val monedas: Long? = null,
     val pico: Long? = null,
     val nuevos: Long? = null,
+    val comentarios: Long? = null,
+    val compartidas: Long? = null,
+    val monedasInvitados: Long = 0,
+    val puesto: Long = 0,
     /** Lo registró la app, no el archivo. */
     val registrado: Boolean = false,
     /** La app se conectó con el live ya empezado: los conteos no son de todo el live. */
