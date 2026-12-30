@@ -1,14 +1,14 @@
 # TikDoxer
 
-App Android (Kotlin, Jetpack Compose, Room y WorkManager) para ver las estadísticas de **mi propia** cuenta de TikTok. Es un proyecto independiente.
+App Android (Kotlin, Jetpack Compose, Room y WorkManager) para llevar el control de **mis propias** cuentas de TikTok, hasta cinco. Es un proyecto independiente.
 
 ## De dónde salen los datos
 
 - **Ficha pública** (con solo el usuario): la metadata de la página del perfil, una vez al día y al empezar y terminar cada live.
-- **Registro automático**: un servicio espera tus lives, entra a la señal pública del chat y anota horas, regalos, donadores, batallas y quién te sigue. La firma de la conexión la da Euler Stream, un servicio externo.
+- **Registro automático**: un servicio espera tus lives, entra a la señal pública del chat y anota horas, público por minuto, regalos, taps, comentarios, preguntas, por dónde entra la gente, batallas y quién te sigue. Hay una escucha por cuenta. La firma de la conexión la da Euler Stream, un servicio externo.
 - **Archivo «Descargar tus datos»** (opcional): solo para traer lives antiguos.
 
-No son servicios oficiales y TikTok puede cambiarlos. Lo registrado queda en el celular y la app no pide contraseña.
+No son servicios oficiales y TikTok puede cambiarlos. Lo registrado queda en el celular, separado por cuenta, y la app no pide contraseña.
 
 ## Cómo está armada
 

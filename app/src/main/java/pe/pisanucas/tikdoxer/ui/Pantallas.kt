@@ -666,7 +666,7 @@ private fun Bienvenida(ocupado: Boolean, aviso: Aviso?, alBuscar: (String) -> Un
             listOf(Color3.Cielo to 28, Color3.Coral to 48, Color3.Lima to 72).forEach { (c, h) -> Box(Modifier.size(18.dp, h.dp).background(c, RoundedCornerShape(5.dp))) }
         }
         Text("TikDoxer", fontSize = 44.sp, fontWeight = FontWeight.Black)
-        Text("Tu cuentas de TikTok en números: crecimiento, lives, seguidores y ganancias.", color = Color3.Suave, fontSize = 17.sp, lineHeight = 24.sp)
+        Text("Tus cuentas de TikTok en números: crecimiento, lives, seguidores y ganancias.", color = Color3.Suave, fontSize = 17.sp, lineHeight = 24.sp)
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth(), label = { Text("Tu usuario") }, prefix = { Text("@") }, singleLine = true, enabled = !ocupado,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { busca() }))
