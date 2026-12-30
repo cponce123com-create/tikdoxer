@@ -14,7 +14,7 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.10.2" }
-      - run: gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon
-      - run: mkdir salida && cp app/build/outputs/apk/debug/app-debug.apk salida/TikDoxer.apk
+      - run: gradle :app:testDebugUnitTest :app:assembleRelease --no-daemon
+      - run: mkdir salida && cp app/build/outputs/apk/release/app-release-unsigned.apk salida/TikDoxer-sin-firmar.apk
       - uses: actions/upload-artifact@v4
         with: { name: TikDoxer, path: salida/ }

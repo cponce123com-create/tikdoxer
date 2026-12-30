@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import pe.pisanucas.tikdoxer.TikDoxerApp
+import pe.pisanucas.tikdoxer.directo.ServicioRegistro
 
 /** Guarda la ficha una vez al día aunque no abras la app, para que el gráfico no tenga huecos. */
 class RevisionDiaria(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
@@ -21,8 +22,16 @@ class RevisionDiaria(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
         return try { r.actualiza(u); Result.success() } catch (_: IOException) { if (runAttemptCount < 3) Result.retry() else Result.success() }
     }
     companion object {
-        fun programa(c: Context) = WorkManager.getInstance(c).enqueueUniquePeriodicWork("ficha-diaria", ExistingPeriodicWorkPolicy.KEEP,
+        fun programa(c: Context) {
+            WorkManager.getInstance(c).enqueueUniquePeriodicWork("ficha-diaria", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<RevisionDiaria>(24, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
+            WorkManager.getInstance(c).enqueueUniquePeriodicWork("reanuda-registro", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<ReanudaRegistro>(15, TimeUnit.MINUTES).build())
+        }
     }
+}
+
+/** Algunos celulares cierran las apps para ahorrar batería: cada cuarto de hora comprueba que el registro siga encendido. */
+class ReanudaRegistro(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
+    override suspend fun doWork(): Result { ServicioRegistro.enciende(applicationContext); return Result.success() }
 }

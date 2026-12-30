@@ -23,7 +23,16 @@ data class Live(
     val meGusta: Long? = null,
     val ganancia: Double? = null,
     /** Vacía si TikTok no dice en qué moneda está la ganancia. */
-    val moneda: String = ""
+    val moneda: String = "",
+    /** Monedas en regalos, contadas por la app durante el live. */
+    val monedas: Long? = null,
+    val pico: Long? = null,
+    val nuevos: Long? = null,
+    /** Lo registró la app, no el archivo. */
+    val registrado: Boolean = false,
+    /** La app se conectó con el live ya empezado: los conteos no son de todo el live. */
+    val parcial: Boolean = false,
+    val enCurso: Boolean = false
 ) { val duraMs get() = (finMs - inicioMs).coerceAtLeast(0) }
 
 data class Seguidor(val usuario: String, val desdeMs: Long)

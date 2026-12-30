@@ -4,19 +4,23 @@ App Android (Kotlin, Jetpack Compose, Room y WorkManager) para ver las estadíst
 
 ## De dónde salen los datos
 
-- **Ficha pública** (con solo el usuario): la metadata de la página del perfil. No es un servicio oficial y TikTok puede cambiarlo.
-- **Archivo «Descargar tus datos»** (JSON o ZIP): lives, ganancias y lista de seguidores.
+- **Ficha pública** (con solo el usuario): la metadata de la página del perfil, una vez al día y al empezar y terminar cada live.
+- **Registro automático**: un servicio espera tus lives, entra a la señal pública del chat y anota horas, regalos, donadores, batallas y quién te sigue. La firma de la conexión la da Euler Stream, un servicio externo.
+- **Archivo «Descargar tus datos»** (opcional): solo para traer lives antiguos.
 
-Todo queda en el celular. La app no pide contraseña y se salta los mensajes del archivo.
+No son servicios oficiales y TikTok puede cambiarlos. Lo registrado queda en el celular y la app no pide contraseña.
 
 ## Cómo está armada
 
 - `nucleo/`: lee la metadata y el archivo, compara seguidores y resume lives. No depende de Android y tiene pruebas.
+- `directo/`: conexión al live, conteos, batallas, cambios de seguidores y el servicio que lo mantiene encendido.
 - `datos/`: base de datos, conexión y revisión diaria.
 - `ui/`: tema, gráficos y pantallas.
 
 GitHub Actions corre las pruebas y deja el APK en «Compilar APK» con cada cambio.
 
-## Falta
+## Lo que no se puede saber solo con el usuario
 
-- Batallas, donadores y monedas por persona: solo se pueden registrar durante el live.
+- Lives anteriores al día en que se instaló la app.
+- La lista completa de seguidores, y el nombre de quien deja de seguir y no vuelve a los lives.
+- El pago exacto en dinero: la app muestra monedas y un rango estimado.

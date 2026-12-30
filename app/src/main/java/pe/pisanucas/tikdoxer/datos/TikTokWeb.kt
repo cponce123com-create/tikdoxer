@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import pe.pisanucas.tikdoxer.directo.Puntos
 import pe.pisanucas.tikdoxer.nucleo.Lectura
 import pe.pisanucas.tikdoxer.nucleo.LectorPerfil
 
@@ -22,8 +23,8 @@ class TikTokWeb : FuenteFicha {
     /** Lanza [IOException] solo si no hay conexión. */
     override suspend fun ficha(usuario: String): Lectura = coroutineScope {
         val u = URLEncoder.encode(usuario, "UTF-8")
-        val live = async { runCatching { LectorPerfil.deLive(baja("https://www.tiktok.com/api-live/user/room/?aid=1988&app_name=tiktok_web&device_platform=web_pc&uniqueId=$u&sourceType=54")) } }
-        val pagina = runCatching { LectorPerfil.deHtml(baja("https://www.tiktok.com/@$u")) }
+        val live = async { runCatching { LectorPerfil.deLive(baja("${Puntos.tiktok}/api-live/user/room/?aid=1988&app_name=tiktok_web&device_platform=web_pc&uniqueId=$u&sourceType=54")) } }
+        val pagina = runCatching { LectorPerfil.deHtml(baja("${Puntos.tiktok}/@$u")) }
         val l = live.await()
         if (pagina.exceptionOrNull() is IOException && l.exceptionOrNull() is IOException) throw IOException("Sin conexión")
         LectorPerfil.junta(pagina.getOrDefault(Lectura.SinDatos), l.getOrDefault(Lectura.SinDatos))

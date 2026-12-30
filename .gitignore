@@ -9,3 +9,4 @@ TikTok_Data*.zip
 # Las llaves de firma tampoco
 *.keystore
 *.jks
+__pycache__/

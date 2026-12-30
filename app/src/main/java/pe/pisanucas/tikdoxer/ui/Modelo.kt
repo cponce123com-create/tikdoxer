@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,9 +16,13 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import pe.pisanucas.tikdoxer.datos.Repositorio
+import pe.pisanucas.tikdoxer.directo.ServicioRegistro
 import pe.pisanucas.tikdoxer.nucleo.ArchivoInvalido
 import pe.pisanucas.tikdoxer.nucleo.Lectura
 import pe.pisanucas.tikdoxer.nucleo.LectorPerfil
+
+/** Inicio del período: hoy cuenta como un día. Cero días significa todo. */
+fun desde(dias: Int): Long { val z = ZoneId.systemDefault(); return if (dias == 0) 0 else LocalDate.now(z).minusDays(dias - 1L).atStartOfDay(z).toInstant().toEpochMilli() }
 
 data class Aviso(val texto: String, val malo: Boolean = false)
 
@@ -25,6 +31,15 @@ class Modelo(private val repo: Repositorio) : ViewModel() {
     val usuario = repo.usuario
     val fichas = repo.usuario.flatMapLatest { repo.fichas(it) }.vivo(emptyList())
     val lives = repo.lives.vivo(emptyList())
+    val batallas = repo.batallas.vivo(emptyList())
+    val registrar = repo.registrar
+    val registro = ServicioRegistro.estado
+    private val _diasDonadores = MutableStateFlow(30)
+    val diasDonadores: StateFlow<Int> = _diasDonadores
+    val donadores = _diasDonadores.flatMapLatest { repo.donadores(desde(it)) }.vivo(emptyList())
+    fun donadoresDe(dias: Int) { _diasDonadores.value = dias }
+    fun mejores(sala: String) = repo.mejores(sala)
+    fun registra(si: Boolean) = repo.registra(si)
     val movimientos = repo.movimientos.vivo(emptyList())
     val importaciones = repo.importaciones.vivo(emptyList())
 
