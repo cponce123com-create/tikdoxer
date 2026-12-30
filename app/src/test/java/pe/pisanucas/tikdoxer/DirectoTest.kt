@@ -27,7 +27,7 @@ class DirectoTest {
         assertEquals(100, c.pendientes().single().monedas); assertTrue(c.pendientes().isEmpty())
     }
     @Test fun retomaUnLiveAMedias() {
-        val c = Cuaderno("yo", Totales(pico = 50, monedas = 10, regalos = 1), listOf(Aportado("ana", "Ana", monedas = 10, regalos = 1)))
+        val c = Cuaderno("yo", Previo(Totales(pico = 50, monedas = 10, regalos = 1), listOf(Aportado("ana", "Ana", monedas = 10, regalos = 1))))
         c.anota(Evento(Tipo.REGALO, "ana", "Ana", cantidad = 2, monedas = 5)); c.anota(Evento(Tipo.PUBLICO, "", "", cantidad = 30, total = 400)); c.anota(Evento(Tipo.CHAT, "yo", "Yo"))
         assertEquals(20, c.totales().monedas); assertEquals(50, c.totales().pico); assertEquals(20, c.pendientes().single().monedas)
     }
@@ -44,7 +44,8 @@ class DirectoTest {
         assertEquals(Cambio.VOLVIO, v.mira(Evento(Tipo.SIGUE, "beto", "beto"), 41 * min)!!.cambio)
         assertNull("Acaba de volver", v.mira(ve("beto", false), 42 * min)); assertNull(v.mira(ve("beto", false), 43 * min))
         assertEquals(Cambio.SIGUIO, v.mira(Evento(Tipo.SIGUE, "caro", "caro"), 50 * min)!!.cambio)
-        assertNull("Desconocido que no te sigue", v.mira(ve("dani", false), 51 * min)); assertNull(v.mira(ve("dani", null), 52 * min))
+        assertEquals(Cambio.NO_SIGUE, v.mira(ve("dani", false), 51 * min)!!.cambio); assertNull(v.mira(ve("dani", null), 52 * min)); assertNull(v.mira(ve("dani", false), 70 * min)); assertNull(v.mira(ve("dani", false), 71 * min))
+        assertEquals("Si nunca te siguió, no volvió: es nuevo", Cambio.SIGUIO, v.mira(ve("dani", true), 90 * min)!!.cambio)
     }
 
     private fun lado(id: Long, n: Long) = DatoBatalla.Lado(id, n, listOf(DatoBatalla.Apoyo(9, "Ana", n)))
@@ -74,5 +75,30 @@ class DirectoTest {
         val (esta, pasada) = semanas(l, LocalDate.parse("2026-12-30"), z)
         assertEquals(2, esta.lives); assertEquals(2, pasada.lives); assertEquals(20, esta.monedas)
         assertEquals(2.5, dolares(1000).start, 1e-9); assertEquals(5.0, dolares(1000).endInclusive, 1e-9)
+    }
+
+    @Test fun loDeLosInvitadosNoEsTuyo() {
+        val c = Cuaderno("yo", numero = { 1 })
+        fun reg(para: Long) = Evento(Tipo.REGALO, "ana", "Ana", "Rosa", cantidad = 3, regalo = 5, monedas = 10, para = para)
+        c.anota(reg(0)); c.anota(reg(1)); c.anota(reg(2))
+        assertEquals(60, c.totales().monedas); assertEquals(30, c.totales().monedasInvitados); assertEquals(6, c.regalos().single().veces); assertEquals(60, c.pendientes().single().monedas)
+    }
+    @Test fun leeEntradasPreguntasYPuesto() {
+        val en = TikTokLive.lee("WebcastMemberMessage", e().bytes(2, ana).texto(19, "homepage_hot-live_cell").listo(), 1)!!
+        val pr = TikTokLive.lee("WebcastQuestionNewMessage", e().bytes(2, e().texto(2, "¿Hacen envíos?").bytes(5, ana).listo()).listo(), 2)!!
+        val pu = TikTokLive.lee("WebcastRankUpdateMessage", e().bytes(2, e().numero(1, 1).numero(2, 14).listo()).bytes(2, e().numero(2, 9).listo()).listo(), 3)!!
+        val c = Cuaderno("yo"); listOf(en, pr, pu, Evento(Tipo.PUESTO, "", "", total = 20)).forEach { c.anota(it) }
+        repeat(2) { c.anota(Evento(Tipo.CHAT, "beto", "Beto", "hola @ana cuál es el precio de las donas?")) }
+        assertEquals(1, c.totales().entradas); assertEquals(9, c.totales().puesto); assertEquals("Para ti", nombreOrigen(c.origenes().keys.single()))
+        assertEquals(3, c.consultas().size); assertTrue(c.consultas().isEmpty()); assertEquals(setOf("precio", "donas"), c.palabras(9).map { it.first }.toSet())
+    }
+    @Test fun hallaLaMejorHora() {
+        val z = ZoneId.of("America/Lima"); fun t(h: Int, m: Int) = LocalDate.parse("2026-12-30").atTime(h, m).atZone(z).toInstant().toEpochMilli()
+        val l = (0..59).map { Muestreo("a", t(20, it), 100, it.toLong()) } + (0..59).map { Muestreo("a", t(21, it), 200, 59L + it) } + Muestreo("b", t(9, 0), 9000, 5)
+        val h = porHora(l, z)
+        assertEquals(21, mejorHora(h)!!.hora); assertEquals(59, h[20].monedas); assertEquals(59, h[21].monedas); assertEquals(5, h[9].monedas); assertNull(mejorHora(emptyList()))
+    }
+    @Test fun leeElTituloDelLive() {
+        assertEquals("Mini donas", TikTokLive.tituloLive("""{"data":{"user":{"title":"no"},"liveRoom":{"title":" Mini donas "}}}""")); assertEquals("", TikTokLive.tituloLive("<html>"))
     }
 }

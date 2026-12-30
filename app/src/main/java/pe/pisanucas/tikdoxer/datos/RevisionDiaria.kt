@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.delay
 import pe.pisanucas.tikdoxer.TikDoxerApp
 import pe.pisanucas.tikdoxer.directo.ServicioRegistro
 
@@ -17,9 +18,9 @@ import pe.pisanucas.tikdoxer.directo.ServicioRegistro
 class RevisionDiaria(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     override suspend fun doWork(): Result {
         val r = (applicationContext as TikDoxerApp).repositorio
-        val u = r.usuario.value
-        if (u.isEmpty()) return Result.success()
-        return try { r.actualiza(u); Result.success() } catch (_: IOException) { if (runAttemptCount < 3) Result.retry() else Result.success() }
+        var fallo = false
+        for (c in r.tablas.cuentasYa()) { try { r.actualiza(c.usuario) } catch (_: IOException) { fallo = true }; delay(2_000) }
+        return if (fallo && runAttemptCount < 3) Result.retry() else Result.success()
     }
     companion object {
         fun programa(c: Context) {

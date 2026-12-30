@@ -10,7 +10,7 @@ import java.net.URLEncoder
 import java.util.TimeZone
 import java.util.zip.GZIPInputStream
 
-enum class Tipo { CHAT, REGALO, SIGUE, COMPARTE, ENTRA, TAP, PUBLICO, FIN, BATALLA }
+enum class Tipo { CHAT, REGALO, SIGUE, COMPARTE, ENTRA, TAP, PUBLICO, FIN, BATALLA, PREGUNTA, PUESTO }
 
 /** Algo que pasó en el live. */
 class Evento(
@@ -28,7 +28,13 @@ class Evento(
     val foto: String = "",
     val batalla: DatoBatalla? = null,
     /** Si esa persona te sigue, según TikTok; null cuando el mensaje no lo dice. */
-    val sigue: Boolean? = null
+    val sigue: Boolean? = null,
+    /** En un regalo, la cuenta que lo recibe si TikTok la nombra; puede ser un invitado del live. */
+    val para: Long = 0,
+    /** En un regalo, su dibujo. */
+    val dibujo: String = "",
+    /** En quien entra, por dónde llegó, con el código de TikTok. */
+    val origen: String = ""
 )
 
 enum class Fase { APAGADO, CONECTANDO, ESPERANDO, EN_VIVO, REINTENTANDO, ERROR }
@@ -54,8 +60,8 @@ class TikTokLive(
     private val usuario: String,
     private val llave: String,
     private val alCambiar: (Fase, String) -> Unit,
-    /** Avisa el número de sala, a qué hora empezó el live (0 si no se sabe) y la foto de la cuenta. */
-    private val alHallarSala: (String, Long, String) -> Unit,
+    /** Avisa el número de sala y a qué hora empezó el live, o 0 si no se sabe. */
+    private val alHallarSala: (String, Long) -> Unit,
     private val alLlegar: (Evento) -> Unit
 ) {
 
@@ -64,7 +70,8 @@ class TikTokLive(
     private var hilo: Thread? = null
     private val vistos = LinkedHashSet<Long>()
     private var inicioMs = 0L
-    private var foto = ""
+    /** El título que le pusiste al live. */
+    @Volatile var titulo = ""; private set
     /** Número de la cuenta que transmite, o 0 si no se sabe. */
     @Volatile var numero = 0L; private set
     /** El nombre que esa cuenta muestra en TikTok. */
@@ -96,7 +103,7 @@ class TikTokLive(
                     pausa = Puntos.esperaMs
                 } else {
                     avisa(Fase.CONECTANDO, "Conectando al chat")
-                    alHallarSala(sala, inicioMs, foto)
+                    alHallarSala(sala, inicioMs)
                     var desde = 0L
                     val fin = escucha(sala) { desde = System.nanoTime(); avisa(Fase.EN_VIVO, "Conectado a @$usuario") }
                     if (fin) { fallos = 0; if (activo) alLlegar(Evento(Tipo.FIN, "", "")); avisa(Fase.ESPERANDO, "Esperando tu próximo live"); pausa = minOf(30_000, Puntos.esperaMs) }
@@ -138,7 +145,7 @@ class TikTokLive(
             if (t.contains("user_not_found")) throw FalloLive("No encuentro la cuenta @$usuario. Revisa cómo está escrita.", true)
             val estado = estadoLive(t)
             inicioMs = (numeroLive(t, "startTime") ?: 0) * 1000
-            foto = fotoCuenta(t)
+            titulo = tituloLive(t)
             nombre = nombreCuenta(t)
             numero = numeroCuenta(t)
             val sala = numeroSala(t)
@@ -155,7 +162,6 @@ class TikTokLive(
             if (!parte.isNullOrEmpty()) {
                 val estado = estadoLive(parte)
                 inicioMs = (numeroLive(parte, "startTime") ?: 0) * 1000
-                foto = fotoCuenta(parte)
                 nombre = nombreCuenta(parte)
                 numero = numeroCuenta(parte)
                 val sala = numeroSala(parte)
@@ -310,6 +316,7 @@ class TikTokLive(
     }
 
     companion object {
+        private const val RANKING = 2
         const val NAVEGADOR = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36"
 
         private val TIKTOK = mapOf(
@@ -340,15 +347,11 @@ class TikTokLive(
         fun numeroSala(json: String): String? =
             Regex("\"roomId\"\\s*:\\s*\"?(\\d+)").findAll(json).map { it.groupValues[1] }.firstOrNull { it.length > 5 }
 
-        /** Foto de quien transmite. */
-        fun fotoCuenta(json: String): String {
-            for (campo in listOf("avatarMedium", "avatarThumb", "avatarLarger")) {
-                val t = Regex("\"$campo\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.get(1) ?: continue
-                val u = t.replace("\\u002F", "/", true).replace("\\u0026", "&").replace("\\/", "/")
-                if (u.startsWith("https://")) return u
-            }
-            return ""
-        }
+        /** El título está dentro de "liveRoom"; en otras partes de la respuesta "title" es otra cosa. */
+        fun tituloLive(json: String): String = try {
+            ((com.google.gson.JsonParser.parseString(json) as? com.google.gson.JsonObject)?.getAsJsonObject("data")?.getAsJsonObject("liveRoom")?.get("title"))
+                ?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
+        } catch (_: RuntimeException) { "" }
 
         /** El nombre que se ve en el perfil de quien transmite, que no es su usuario. */
         fun nombreCuenta(json: String): String {
@@ -405,21 +408,22 @@ class TikTokLive(
                     return if (t.isBlank() || quien.vacia) null else Evento(Tipo.CHAT, quien.usuario, quien.nombre, t, 1, id, foto = quien.foto, sigue = sigue)
                 }
                 "WebcastGiftMessage" -> {
-                    var veces = 1; var termina = false; var regalo = ""; var racha = false; var numero = 0L; var monedas = 0; var sigue: Boolean? = null
+                    var veces = 1; var termina = false; var regalo = ""; var racha = false; var numero = 0L; var monedas = 0; var sigue: Boolean? = null; var para = 0L; var dibujo = ""
                     while (p.sigue()) when (p.campo) {
                         2 -> numero = p.numero()
                         5 -> veces = p.numero().toInt()
                         7 -> quien = persona(p.mensaje())
+                        8 -> { val o = p.mensaje(); while (o.sigue()) if (o.campo == 1) para = o.numero() else o.salta() }
                         9 -> termina = p.numero() != 0L
                         15 -> { val g = p.mensaje()
-                            while (g.sigue()) when (g.campo) { 5 -> { val n = g.numero(); if (numero == 0L) numero = n }; 11 -> racha = g.numero() == 1L
+                            while (g.sigue()) when (g.campo) { 1 -> dibujo = imagen(g.mensaje()); 5 -> { val n = g.numero(); if (numero == 0L) numero = n }; 11 -> racha = g.numero() == 1L
                                 12 -> monedas = g.numero().toInt(); 16 -> regalo = g.texto(); else -> g.salta() } }
                         32 -> sigue = teSigue(p.mensaje())
                         else -> p.salta()
                     }
                     // Los regalos en racha avisan muchas veces: solo cuenta el final.
                     if (quien.vacia || (racha && !termina)) return null
-                    return Evento(Tipo.REGALO, quien.usuario, quien.nombre, regalo.trim(), maxOf(1, veces), id, regalo = numero, monedas = monedas, foto = quien.foto, sigue = sigue)
+                    return Evento(Tipo.REGALO, quien.usuario, quien.nombre, regalo.trim(), maxOf(1, veces), id, regalo = numero, monedas = monedas, foto = quien.foto, sigue = sigue, para = para, dibujo = dibujo)
                 }
                 "WebcastSocialMessage" -> {
                     var clave = ""
@@ -448,8 +452,19 @@ class TikTokLive(
                     return Evento(Tipo.PUBLICO, "", "", cantidad = ahora.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), id = id, total = pasaron)
                 }
                 "WebcastMemberMessage" -> {
-                    while (p.sigue()) when (p.campo) { 2 -> quien = persona(p.mensaje()); else -> p.salta() }
-                    return if (quien.vacia) null else Evento(Tipo.ENTRA, quien.usuario, quien.nombre, id = id, foto = quien.foto)
+                    var origen = ""
+                    while (p.sigue()) when (p.campo) { 2 -> quien = persona(p.mensaje()); 19 -> origen = p.texto(); else -> p.salta() }
+                    return if (quien.vacia) null else Evento(Tipo.ENTRA, quien.usuario, quien.nombre, id = id, foto = quien.foto, origen = origen)
+                }
+                "WebcastQuestionNewMessage" -> {
+                    var t = ""
+                    while (p.sigue()) if (p.campo == 2) { val q = p.mensaje(); while (q.sigue()) when (q.campo) { 2 -> t = q.texto(); 5 -> quien = persona(q.mensaje()); else -> q.salta() } } else p.salta()
+                    return if (t.isBlank()) null else Evento(Tipo.PREGUNTA, quien.usuario, quien.nombre, t, id = id, foto = quien.foto)
+                }
+                "WebcastRankUpdateMessage" -> {
+                    var puesto = 0L
+                    while (p.sigue()) if (p.campo == RANKING) { val x = p.mensaje(); while (x.sigue()) if (x.campo == 2) { val n = x.numero(); if (n > 0 && (puesto == 0L || n < puesto)) puesto = n } else x.salta() } else p.salta()
+                    return if (puesto == 0L) null else Evento(Tipo.PUESTO, "", "", id = id, total = puesto)
                 }
             }
             return null
