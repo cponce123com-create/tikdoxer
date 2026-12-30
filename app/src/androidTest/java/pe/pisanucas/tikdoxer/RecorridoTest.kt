@@ -115,7 +115,7 @@ class RecorridoTest {
         pestana("Lives"); regla.onNodeWithText("30 días").performClick(); espera("Tiempo en vivo"); captura("07-lives"); baja(); captura("08-lives-horas"); baja(); baja(); captura("09-lives-regalos")
         for (n in 1..12) { if (hay("Ver detalle")) break; baja() }
         regla.onAllNodesWithText("Ver detalle").onFirst().performScrollTo().performClick(); espera("Un live"); espera("Noche de batallas"); captura("10-un-live"); baja(); captura("11-un-live"); baja(); baja(); captura("12-un-live")
-        regla.onNodeWithContentDescription("Volver").performClick(); espera("Tiempo en vivo"); for (n in 1..12) { if (hay("Ver detalle")) break; baja() }
+        pestana("Lives"); espera("Tiempo en vivo"); for (n in 1..12) { if (hay("Ver detalle")) break; baja() }
         regla.onAllNodesWithText("Ver detalle")[1].performScrollTo().performClick(); espera("Público minuto a minuto"); captura("12b-minuto-a-minuto")
         pestana("Batallas"); espera("Has ganado"); captura("13-batallas")
         pestana("Gente"); espera("Ranking de tu gente"); regla.onNodeWithText("Hoy").performClick(); regla.onNodeWithText("Taps").performClick(); espera("Dejó de seguirte"); captura("14-taps-hoy")
